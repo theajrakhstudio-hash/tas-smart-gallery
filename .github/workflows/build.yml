@@ -32,5 +32,6 @@ jobs:
       - name: APK upload karo
         uses: actions/upload-artifact@v4
         with:
-          name: TAS-Smart-Gallery-APK
-          path: app/build/outputs/apk/debug/*.apk
+          name: TAS-Smart-Gallery
+          path: app/build/outputs/apk/debug/app-debug.apk
+          archive: false
