@@ -18,8 +18,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK setup
-        uses: android-actions/setup-android@v3
+      - name: Android SDK licenses accept karo
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Gradle setup
         uses: gradle/actions/setup-gradle@v4
