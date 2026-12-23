@@ -175,9 +175,10 @@ fun App(vm: GalleryViewModel = viewModel()) {
         Box(Modifier.padding(padding).fillMaxSize()) {
             when (tab) {
                 0 -> PhotosScreen(vm)
-                else -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("${tabs[tab]} agle step mein banega", color = Grey)
-                }
+                1 -> AlbumsScreen(vm)
+                2 -> SearchScreen(vm)
+                3 -> CashBillScreen(vm)
+                else -> StockScreen(vm)
             }
         }
     }
