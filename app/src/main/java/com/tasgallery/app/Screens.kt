@@ -400,7 +400,7 @@ fun StockScreen(vm: GalleryViewModel) {
                             model = File(p.filePath),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(104.dp).clip(RoundedCornerShape(10.dp))
+                            modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
                         )
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(folderLabel(names, p.folderId), fontWeight = FontWeight.SemiBold)
@@ -457,11 +457,11 @@ fun CashBillScreen(vm: GalleryViewModel) {
             }
         }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Fixed(2),
             contentPadding = PaddingValues(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),
-            modifier = Modifier.height(380.dp)
+            modifier = Modifier.height(560.dp)
         ) {
             items(photos.filter { folderFilter == null || it.folderId == folderFilter }, key = { it.id }) { p ->
                 val selected = p.id in lines
@@ -524,7 +524,7 @@ fun CashBillScreen(vm: GalleryViewModel) {
                             model = File(p.filePath),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(80.dp).clip(RoundedCornerShape(8.dp))
+                            modifier = Modifier.size(110.dp).clip(RoundedCornerShape(10.dp))
                         )
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
                             Text(folderLabel(names, p.folderId), fontSize = 13.sp)
