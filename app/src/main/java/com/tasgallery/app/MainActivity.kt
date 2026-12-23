@@ -472,9 +472,5 @@ fun sharePhotos(context: Context, photos: List<PhotoEntity>) {
         }
     }.apply { addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
 
-    try {
-        context.startActivity(Intent(intent).setPackage("com.whatsapp"))
-    } catch (e: ActivityNotFoundException) {
-        context.startActivity(Intent.createChooser(intent, "Share"))
-    }
+    context.startActivity(Intent.createChooser(intent, "WhatsApp ya WhatsApp Business chunein"))
 }

@@ -204,7 +204,7 @@ fun AlbumsScreen(vm: GalleryViewModel) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(folders, key = { it.id }) { f ->
-                    val count = photos.count { it.folderId == f.id }
+                    val count = photos.count { it.folderId == f.id && it.stock > 0 }
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { openId = f.id },
                         colors = CardDefaults.cardColors(containerColor = Color.White),
@@ -224,7 +224,7 @@ fun AlbumsScreen(vm: GalleryViewModel) {
             }
         }
     } else {
-        val inFolder = photos.filter { it.folderId == open.id }
+        val inFolder = photos.filter { it.folderId == open.id && it.stock > 0 }
         Column(Modifier.fillMaxSize()) {
             if (selectedIds.isEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
