@@ -1,7 +1,10 @@
 package com.tasgallery.app
 
 import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,12 +31,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -101,6 +107,41 @@ private fun PhotoTile(p: PhotoEntity) {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SelectableTile(p: PhotoEntity, selected: Boolean, onClick: () -> Unit, onLongClick: () -> Unit) {
+    Box(Modifier.aspectRatio(1f).combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        AsyncImage(
+            model = File(p.filePath),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Text(
+            text = if (p.stock == 0) "OUT OF STOCK" else "Stock: ${p.stock}",
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .background(if (p.stock == 0) UiRed else Color(0x99000000))
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+        )
+        if (selected) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(22.dp)
+                    .background(UiBlue, RoundedCornerShape(11.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
     var text by remember { mutableStateOf(initial) }
@@ -136,6 +177,7 @@ fun AlbumsScreen(vm: GalleryViewModel) {
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf<FolderEntity?>(null) }
     var deleting by remember { mutableStateOf<FolderEntity?>(null) }
+    var selectedIds by remember { mutableStateOf(setOf<Long>()) }
 
     val open = folders.find { it.id == openId }
 
@@ -182,12 +224,34 @@ fun AlbumsScreen(vm: GalleryViewModel) {
             }
         }
     } else {
+        val inFolder = photos.filter { it.folderId == open.id }
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { openId = null }) { Icon(Icons.Default.ArrowBack, contentDescription = "Wapas") }
-                Text(open.name, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            if (selectedIds.isEmpty()) {
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { openId = null; selectedIds = emptySet() }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Wapas")
+                    }
+                    Text(open.name, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { selectedIds = inFolder.map { it.id }.toSet() }) { Text("Select All") }
+                }
+            } else {
+                Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { selectedIds = emptySet() }) {
+                        Icon(Icons.Default.Close, contentDescription = "Band karein")
+                    }
+                    Text("${selectedIds.size} selected", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    IconButton(onClick = {
+                        scope.launch {
+                            val list = vm.photosForShare(selectedIds)
+                            sharePhotos(context, list.take(30))
+                        }
+                    }) { Icon(Icons.Default.Share, contentDescription = "Share") }
+                    IconButton(onClick = {
+                        vm.deletePhotos(selectedIds)
+                        selectedIds = emptySet()
+                    }) { Icon(Icons.Default.Delete, contentDescription = "Delete") }
+                }
             }
-            val inFolder = photos.filter { it.folderId == open.id }
             if (inFolder.isEmpty()) {
                 Text("Is folder mein abhi photo nahi hai. Photos tab se Import karke yahan daal sakte hain.", color = UiGrey, modifier = Modifier.padding(16.dp))
             }
@@ -198,7 +262,18 @@ fun AlbumsScreen(vm: GalleryViewModel) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.weight(1f)
             ) {
-                items(inFolder, key = { it.id }) { p -> PhotoTile(p) }
+                items(inFolder, key = { it.id }) { p ->
+                    SelectableTile(
+                        p,
+                        selected = p.id in selectedIds,
+                        onClick = {
+                            if (selectedIds.isNotEmpty()) {
+                                selectedIds = if (p.id in selectedIds) selectedIds - p.id else selectedIds + p.id
+                            }
+                        },
+                        onLongClick = { selectedIds = selectedIds + p.id }
+                    )
+                }
             }
         }
     }
@@ -362,6 +437,7 @@ fun CashBillScreen(vm: GalleryViewModel) {
     var saving by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf<BillEntity?>(null) }
     var detailLines by remember { mutableStateOf<List<BillItemEntity>>(emptyList()) }
+    var folderFilter by remember { mutableStateOf<Long?>(null) }
     val totalPieces = lines.values.sum()
 
     Column(Modifier.fillMaxSize()) {
@@ -371,6 +447,15 @@ fun CashBillScreen(vm: GalleryViewModel) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(12.dp)
         )
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            FilterChip(selected = folderFilter == null, onClick = { folderFilter = null }, label = { Text("Sab") })
+            folders.forEach { f ->
+                FilterChip(selected = folderFilter == f.id, onClick = { folderFilter = f.id }, label = { Text(f.name) })
+            }
+        }
         LazyVerticalGrid(
             columns = GridCells.Fixed(4),
             contentPadding = PaddingValues(horizontal = 8.dp),
@@ -378,7 +463,7 @@ fun CashBillScreen(vm: GalleryViewModel) {
             verticalArrangement = Arrangement.spacedBy(3.dp),
             modifier = Modifier.height(240.dp)
         ) {
-            items(photos, key = { it.id }) { p ->
+            items(photos.filter { folderFilter == null || it.folderId == folderFilter }, key = { it.id }) { p ->
                 val selected = p.id in lines
                 Box(
                     Modifier
@@ -405,6 +490,16 @@ fun CashBillScreen(vm: GalleryViewModel) {
                             Icon(Icons.Default.Check, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
                         }
                     }
+                    Text(
+                        folderLabel(names, p.folderId),
+                        color = Color.White,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .background(Color(0x99000000))
+                            .padding(horizontal = 3.dp, vertical = 1.dp)
+                    )
                     if (p.stock == 0) {
                         Text(
                             "SOLD OUT",
