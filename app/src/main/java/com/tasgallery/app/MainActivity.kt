@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -96,6 +98,13 @@ private const val MAX_SHARE = 30
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Crash hone par error ko file mein likh do, agli baar app kholne par dikhega
+        val crashFile = File(filesDir, "crash.txt")
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            runCatching { crashFile.appendText(throwable.stackTraceToString() + "\n") }
+            previousHandler?.uncaughtException(thread, throwable)
+        }
         setContent {
             MaterialTheme(
                 colorScheme = lightColorScheme(
@@ -115,6 +124,30 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun App(vm: GalleryViewModel = viewModel()) {
     var tab by remember { mutableStateOf(0) }
+    val appContext = LocalContext.current
+    val crashFile = remember { File(appContext.filesDir, "crash.txt") }
+    var crashText by remember {
+        mutableStateOf(if (crashFile.exists()) crashFile.readText().take(3000) else null)
+    }
+    crashText?.let { text ->
+        AlertDialog(
+            onDismissRequest = { crashText = null },
+            title = { Text("Pichhla crash ka error") },
+            text = {
+                Text(
+                    text,
+                    fontSize = 11.sp,
+                    modifier = Modifier.verticalScroll(rememberScrollState())
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    crashFile.delete()
+                    crashText = null
+                }) { Text("Theek hai") }
+            }
+        )
+    }
     val tabs = listOf("Photos", "Albums", "Search", "Cash Bill", "Stock")
     val icons = listOf(
         Icons.Default.PhotoLibrary,
@@ -163,7 +196,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
     var pendingImport by remember { mutableStateOf<List<android.net.Uri>?>(null) }
 
     val picker = rememberLauncherForActivityResult(
-        ActivityResultContracts.PickMultipleVisualMedia(maxItems = 500)
+        ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) pendingImport = uris
     }
@@ -177,7 +210,17 @@ fun PhotosScreen(vm: GalleryViewModel) {
             ) {
                 Text("Photos", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 Button(
-                    onClick = { picker.launch(androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                    onClick = {
+                        try {
+                            picker.launch(
+                                androidx.activity.result.PickVisualMediaRequest(
+                                    ActivityResultContracts.PickVisualMedia.ImageOnly
+                                )
+                            )
+                        } catch (e: Exception) {
+                            Toast.makeText(context, "Photo picker nahi khul paya: ${e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    },
                     colors = ButtonDefaults.buttonColors(containerColor = Blue),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("Import") }
