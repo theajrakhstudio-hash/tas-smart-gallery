@@ -32,6 +32,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -191,6 +192,9 @@ fun PhotosScreen(vm: GalleryViewModel) {
     val scope = rememberCoroutineScope()
     val photos by vm.photos.collectAsState()
     val progress by vm.importProgress.collectAsState()
+    val folders by vm.folders.collectAsState()
+    var showSoldOut by remember { mutableStateOf(false) }
+    val visible = if (showSoldOut) photos else photos.filter { it.stock > 0 }
 
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var viewingId by remember { mutableStateOf<Long?>(null) }
@@ -210,6 +214,9 @@ fun PhotosScreen(vm: GalleryViewModel) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Photos", fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                TextButton(onClick = { showSoldOut = !showSoldOut }) {
+                    Text(if (showSoldOut) "Sold out chhupayein" else "Sold out dikhayein", fontSize = 12.sp)
+                }
                 Button(
                     onClick = {
                         try {
@@ -233,7 +240,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
             ) {
                 IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Default.Close, "Band karo") }
                 Text("${selected.size} selected", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { selected = photos.map { it.id }.toSet() }) { Text("Select All") }
+                TextButton(onClick = { selected = visible.map { it.id }.toSet() }) { Text("Select All") }
                 TextButton(onClick = { selected = emptySet() }) { Text("Unselect") }
                 IconButton(onClick = {
                     scope.launch {
@@ -262,7 +269,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
             }
         }
 
-        if (photos.isEmpty()) {
+        if (visible.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("Abhi koi photo nahi hai. Upar Import dabayein.", color = Grey)
             }
@@ -274,7 +281,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
                 verticalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier.fillMaxSize()
             ) {
-                items(photos, key = { it.id }) { photo ->
+                items(visible, key = { it.id }) { photo ->
                     val isSelected = photo.id in selected
                     Box(
                         Modifier
@@ -329,6 +336,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
     pendingImport?.let { uris ->
         ImportDialog(
             count = uris.size,
+            folders = folders,
             onDismiss = { pendingImport = null },
             onConfirm = { folderName, stock ->
                 pendingImport = null
@@ -352,7 +360,12 @@ fun PhotosScreen(vm: GalleryViewModel) {
 }
 
 @Composable
-fun ImportDialog(count: Int, onDismiss: () -> Unit, onConfirm: (String, Int) -> Unit) {
+fun ImportDialog(
+    count: Int,
+    folders: List<com.tasgallery.app.data.FolderEntity>,
+    onDismiss: () -> Unit,
+    onConfirm: (String, Int) -> Unit
+) {
     var folder by remember { mutableStateOf("") }
     var stockText by remember { mutableStateOf("1") }
     AlertDialog(
@@ -367,6 +380,17 @@ fun ImportDialog(count: Int, onDismiss: () -> Unit, onConfirm: (String, Int) -> 
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
+                if (folders.isNotEmpty()) {
+                    Text("Ya bana hua folder chunein:", fontSize = 12.sp, color = Grey)
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        folders.forEach { f ->
+                            TextButton(onClick = { folder = f.name }) { Text(f.name) }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = stockText,
                     onValueChange = { stockText = it.filter(Char::isDigit) },
