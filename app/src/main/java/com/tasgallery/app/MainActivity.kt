@@ -1,5 +1,6 @@
 package com.tasgallery.app
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Context
@@ -8,6 +9,7 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -149,6 +151,20 @@ fun App(vm: GalleryViewModel = viewModel()) {
             }
         )
     }
+    // Back dabane par seedha band nahi, pehle poochhega
+    var exitAsk by remember { mutableStateOf(false) }
+    BackHandler { exitAsk = true }
+    if (exitAsk) {
+        AlertDialog(
+            onDismissRequest = { exitAsk = false },
+            title = { Text("App band karein?") },
+            text = { Text("Kya aap TAS Smart Gallery band karna chahte hain?") },
+            confirmButton = {
+                TextButton(onClick = { (appContext as? Activity)?.finish() }) { Text("Haan, band karein") }
+            },
+            dismissButton = { TextButton(onClick = { exitAsk = false }) { Text("Nahi") } }
+        )
+    }
     val tabs = listOf("Photos", "Albums", "Search", "Cash Bill", "Stock")
     val icons = listOf(
         Icons.Default.PhotoLibrary,
@@ -199,11 +215,20 @@ fun PhotosScreen(vm: GalleryViewModel) {
     var selected by remember { mutableStateOf(setOf<Long>()) }
     var viewingId by remember { mutableStateOf<Long?>(null) }
     var pendingImport by remember { mutableStateOf<List<android.net.Uri>?>(null) }
+    var restoreConfirm by remember { mutableStateOf(false) }
 
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia()
     ) { uris ->
         if (uris.isNotEmpty()) pendingImport = uris
+    }
+
+    val restorePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch { Toast.makeText(context, vm.restoreBackup(uri), Toast.LENGTH_LONG).show() }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -232,6 +257,13 @@ fun PhotosScreen(vm: GalleryViewModel) {
                     colors = ButtonDefaults.buttonColors(containerColor = Blue),
                     shape = RoundedCornerShape(12.dp)
                 ) { Text("Import") }
+            }
+            // Backup aur restore: data Downloads mein zip file ban jati hai
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = {
+                    scope.launch { Toast.makeText(context, vm.exportBackup(), Toast.LENGTH_LONG).show() }
+                }) { Text("Backup (Downloads)", fontSize = 12.sp) }
+                TextButton(onClick = { restoreConfirm = true }) { Text("Restore", fontSize = 12.sp) }
             }
         } else {
             Row(
@@ -330,6 +362,25 @@ fun PhotosScreen(vm: GalleryViewModel) {
                 }
             }
         }
+    }
+
+    // Restore se pehle confirm: purana data replace hoga
+    if (restoreConfirm) {
+        AlertDialog(
+            onDismissRequest = { restoreConfirm = false },
+            title = { Text("Backup se restore karein?") },
+            text = { Text("Abhi ka saara data (photos, stock, bills) hat kar backup wala data aayega.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        restoreConfirm = false
+                        restorePicker.launch(arrayOf("*/*"))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Blue)
+                ) { Text("Backup chunein") }
+            },
+            dismissButton = { TextButton(onClick = { restoreConfirm = false }) { Text("Cancel") } }
+        )
     }
 
     // Import ke baad: folder aur default stock poochna

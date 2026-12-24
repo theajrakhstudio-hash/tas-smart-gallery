@@ -128,6 +128,31 @@ interface GalleryDao {
 
     @Insert
     suspend fun insertBillItems(items: List<BillItemEntity>)
+
+    // Backup/restore ke liye: sab data ek baar mein
+    @Query("SELECT * FROM photos")
+    suspend fun allPhotos(): List<PhotoEntity>
+
+    @Query("SELECT * FROM folders")
+    suspend fun allFolders(): List<FolderEntity>
+
+    @Query("SELECT * FROM bills")
+    suspend fun allBills(): List<BillEntity>
+
+    @Query("SELECT * FROM bill_items")
+    suspend fun allBillItems(): List<BillItemEntity>
+
+    @Query("DELETE FROM bill_items")
+    suspend fun clearBillItems()
+
+    @Query("DELETE FROM bills")
+    suspend fun clearBills()
+
+    @Query("DELETE FROM photos")
+    suspend fun clearPhotos()
+
+    @Query("DELETE FROM folders")
+    suspend fun clearFolders()
 }
 
 @Database(

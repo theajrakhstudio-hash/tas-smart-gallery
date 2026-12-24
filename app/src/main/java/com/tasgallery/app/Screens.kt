@@ -374,12 +374,49 @@ fun SearchScreen(vm: GalleryViewModel) {
     }
 }
 
+/** Photo size ke options. M = pehle wala default size. */
+enum class ThumbSize { S, M, L }
+
+@Composable
+fun SizeChips(selected: ThumbSize, onSelect: (ThumbSize) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Size:", fontSize = 12.sp, color = UiGrey)
+        ThumbSize.values().forEach { s ->
+            FilterChip(selected = selected == s, onClick = { onSelect(s) }, label = { Text(s.name) })
+        }
+    }
+}
+
+@Composable
+private fun StockText(p: PhotoEntity, names: Map<Long, String>) {
+    Text(folderLabel(names, p.folderId), fontWeight = FontWeight.SemiBold)
+    Text(
+        if (p.stock == 0) "OUT OF STOCK" else "${p.stock} pcs",
+        color = if (p.stock == 0) UiRed else UiGrey,
+        fontWeight = FontWeight.Bold
+    )
+}
+
+@Composable
+private fun StockButtons(p: PhotoEntity, vm: GalleryViewModel, onDelete: () -> Unit) {
+    IconButton(onClick = { vm.changeStock(p.id, -1) }, enabled = p.stock > 0) {
+        Icon(Icons.Default.Remove, contentDescription = "Kam karein")
+    }
+    IconButton(onClick = { vm.changeStock(p.id, 1) }) {
+        Icon(Icons.Default.Add, contentDescription = "Badhayein")
+    }
+    IconButton(onClick = onDelete) {
+        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = UiRed)
+    }
+}
+
 @Composable
 fun StockScreen(vm: GalleryViewModel) {
     val photos by vm.photos.collectAsState()
     val folders by vm.folders.collectAsState()
     val names = folders.associate { it.id to it.name }
     var deleteTarget by remember { mutableStateOf<PhotoEntity?>(null) }
+    var size by remember { mutableStateOf(ThumbSize.M) }
 
     if (photos.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -390,35 +427,44 @@ fun StockScreen(vm: GalleryViewModel) {
             Modifier.fillMaxSize().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
+            item {
+                SizeChips(size) { size = it }
+            }
             items(photos, key = { it.id }) { p ->
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = Color.White),
                     shape = RoundedCornerShape(14.dp)
                 ) {
-                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        AsyncImage(
-                            model = File(p.filePath),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(150.dp).clip(RoundedCornerShape(12.dp))
-                        )
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(folderLabel(names, p.folderId), fontWeight = FontWeight.SemiBold)
-                            Text(
-                                if (p.stock == 0) "OUT OF STOCK" else "${p.stock} pcs",
-                                color = if (p.stock == 0) UiRed else UiGrey,
-                                fontWeight = FontWeight.Bold
+                    if (size == ThumbSize.L) {
+                        // Bada size: photo poori chaudai mein, neeche info aur buttons
+                        Column(Modifier.fillMaxWidth().padding(8.dp)) {
+                            AsyncImage(
+                                model = File(p.filePath),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp))
                             )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(start = 6.dp)) {
+                                    StockText(p, names)
+                                }
+                                StockButtons(p, vm) { deleteTarget = p }
+                            }
                         }
-                        IconButton(onClick = { vm.changeStock(p.id, -1) }, enabled = p.stock > 0) {
-                            Icon(Icons.Default.Remove, contentDescription = "Kam karein")
-                        }
-                        IconButton(onClick = { vm.changeStock(p.id, 1) }) {
-                            Icon(Icons.Default.Add, contentDescription = "Badhayein")
-                        }
-                        IconButton(onClick = { deleteTarget = p }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = UiRed)
+                    } else {
+                        val thumb = if (size == ThumbSize.S) 110.dp else 150.dp
+                        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            AsyncImage(
+                                model = File(p.filePath),
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(thumb).clip(RoundedCornerShape(12.dp))
+                            )
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                StockText(p, names)
+                            }
+                            StockButtons(p, vm) { deleteTarget = p }
                         }
                     }
                 }
@@ -459,6 +505,7 @@ fun CashBillScreen(vm: GalleryViewModel) {
     var detail by remember { mutableStateOf<BillEntity?>(null) }
     var detailLines by remember { mutableStateOf<List<BillItemEntity>>(emptyList()) }
     var folderFilter by remember { mutableStateOf<Long?>(null) }
+    var thumb by remember { mutableStateOf(ThumbSize.M) }
     val totalPieces = lines.values.sum()
 
     Column(Modifier.fillMaxSize()) {
@@ -477,8 +524,9 @@ fun CashBillScreen(vm: GalleryViewModel) {
                 FilterChip(selected = folderFilter == f.id, onClick = { folderFilter = f.id }, label = { Text(f.name) })
             }
         }
+        Box(Modifier.padding(horizontal = 8.dp)) { SizeChips(thumb) { thumb = it } }
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Fixed(when (thumb) { ThumbSize.S -> 3; ThumbSize.M -> 2; ThumbSize.L -> 1 }),
             contentPadding = PaddingValues(horizontal = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp),

@@ -5,16 +5,30 @@ plugins {
     id("com.google.devtools.ksp")
 }
 
+// GitHub Actions har build par run number deta hai, wahi versionCode bane ta hai.
+// Isse har nayi APK purani ke upar install ho sakti hai (update).
+val buildNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+
 android {
     namespace = "com.tasgallery.app"
     compileSdk = 34
+
+    // Fixed key: har build ek hi key se sign hogi, isliye update bina uninstall ke install hoga.
+    signingConfigs {
+        create("tas") {
+            storeFile = file("tas-debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
 
     defaultConfig {
         applicationId = "com.tasgallery.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = buildNumber
+        versionName = "1.$buildNumber"
     }
 
     buildFeatures {
@@ -22,8 +36,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("tas")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("tas")
         }
     }
 
