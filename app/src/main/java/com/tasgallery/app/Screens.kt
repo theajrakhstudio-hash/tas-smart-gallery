@@ -379,6 +379,7 @@ fun StockScreen(vm: GalleryViewModel) {
     val photos by vm.photos.collectAsState()
     val folders by vm.folders.collectAsState()
     val names = folders.associate { it.id to it.name }
+    var deleteTarget by remember { mutableStateOf<PhotoEntity?>(null) }
 
     if (photos.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -416,10 +417,30 @@ fun StockScreen(vm: GalleryViewModel) {
                         IconButton(onClick = { vm.changeStock(p.id, 1) }) {
                             Icon(Icons.Default.Add, contentDescription = "Badhayein")
                         }
+                        IconButton(onClick = { deleteTarget = p }) {
+                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = UiRed)
+                        }
                     }
                 }
             }
         }
+    }
+    deleteTarget?.let { t ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Photo delete karein?") },
+            text = { Text("Ye photo app se delete ho jayegi. Phone ki gallery wali original photo nahi jayegi.") },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        vm.deletePhotos(setOf(t.id))
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = UiRed)
+                ) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text("Cancel") } }
+        )
     }
 }
 
