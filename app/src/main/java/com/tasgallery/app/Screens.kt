@@ -243,7 +243,7 @@ fun AlbumsScreen(vm: GalleryViewModel) {
                     IconButton(onClick = {
                         scope.launch {
                             val list = vm.photosForShare(selectedIds)
-                            sharePhotos(context, list.take(30))
+                            sharePhotos(context, list)
                         }
                     }) { Icon(Icons.Default.Share, contentDescription = "Share") }
                     IconButton(onClick = {

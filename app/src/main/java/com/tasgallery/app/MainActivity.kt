@@ -95,9 +95,6 @@ private val Charcoal = Color(0xFF1F1F1F)
 private val Grey = Color(0xFF6B6B6B)
 private val SoldOut = Color(0xFFD32F2F)
 
-/** WhatsApp ek baar mein kitni photos bhejne deta hai, yeh aap device par test karke confirm karein. */
-private const val MAX_SHARE = 30
-
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -276,11 +273,7 @@ fun PhotosScreen(vm: GalleryViewModel) {
                 TextButton(onClick = { selected = emptySet() }) { Text("Unselect") }
                 IconButton(onClick = {
                     scope.launch {
-                        val list = vm.photosForShare(selected).take(MAX_SHARE)
-                        if (list.size < selected.size) {
-                            Toast.makeText(context, "Ek baar mein $MAX_SHARE photos hi share hongi", Toast.LENGTH_LONG).show()
-                        }
-                        sharePhotos(context, list)
+                        sharePhotos(context, vm.photosForShare(selected))
                     }
                 }) { Icon(Icons.Default.Share, "Share") }
                 IconButton(onClick = {
